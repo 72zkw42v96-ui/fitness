@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>健身记录</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4CAF50">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            max-width: 420px;
+            margin: 0 auto;
+            padding: 20px 16px 30px;
+            min-height: 100vh;
+        }
+        h1 { text-align: center; color: #2e7d32; margin-bottom: 20px; font-size: 24px; }
+        .form-card {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .form-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .form-row:last-child { margin-bottom: 0; }
+        label {
+            font-size: 14px;
+            font-weight: 500;
+            color: #555;
+            width: 40px;
+            flex-shrink: 0;
+        }
+        input, select {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            background: #fafafa;
+            transition: border 0.2s;
+            -webkit-appearance: none;
+        }
+        input:focus, select:focus {
+            border-color: #4CAF50;
+            outline: none;
+            background: #fff;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            width: 100%;
+            margin-top: 4px;
+        }
+        button:active { background: #388E3C; }
+        .records-list {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .list-header {
+            padding: 14px 16px;
+            font-weight: 600;
+            border-bottom: 1px solid #eee;
+            background: #fafafa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .record-item {
+            padding: 14px 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .record-item:last-child { border-bottom: none; }
+        .record-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .exercise-name {
+            font-weight: 600;
+            color: #2e7d32;
+            font-size: 16px;
+        }
+        .detail {
+            font-size: 14px;
+            color: #666;
+        }
+        .delete-btn {
+            background: #ff5252;
+            padding: 6px 14px;
+            font-size: 14px;
+            border-radius: 8px;
+            width: auto;
+            margin: 0;
+        }
+        .empty-message {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+            font-size: 15px;
+        }
+        .nav-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .nav-btn {
+            background: white;
+            color: #4CAF50;
+            border: 2px solid #4CAF50;
+            flex: 1;
+            margin: 0;
+        }
+        .nav-btn.active {
+            background: #4CAF50;
+            color: white;
+        }
+        .backup-section {
+            background: white;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            margin-top: 8px;
+        }
+        .backup-title {
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #333;
+            font-size: 15px;
+        }
+        .backup-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .backup-actions button {
+            flex: 1;
+            background: white;
+            color: #333;
+            border: 1px solid #ddd;
+            margin: 0;
+            font-weight: 500;
+        }
+        .backup-actions button:active {
+            background: #f0f0f0;
+        }
+        #import-file {
+            display: none;
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 20px;
+            font-size: 14px;
+            z-index: 999;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <h1>💪 健身记录器</h1>
+
+    <!-- 记录表单 -->
+    <div class="form-card">
+        <div class="form-row">
+            <label>动作</label>
+            <input type="text" id="exercise-name" list="exercise-suggestions" placeholder="如: 杠铃卧推">
+            <datalist id="exercise-suggestions">
+                <option value="杠铃卧推">
+                <option value="上斜哑铃卧推">
+                <option value="深蹲">
+                <option value="硬拉">
+                <option value="引体向上">
+                <option value="杠铃划船">
+                <option value="哑铃弯举">
+                <option value="绳索下压">
+                <option value="腿举">
+                <option value="哑铃侧平举">
+            </datalist>
+        </div>
+        <div class="form-row">
+            <label>重量</label>
+            <input type="number" id="weight" placeholder="kg" step="0.5" min="0">
+        </div>
+        <div class="form-row">
+            <label>次数</label>
+            <input type="number" id="reps" placeholder="次" min="1" value="10">
+        </div>
+        <div class="form-row">
+            <label>组数</label>
+            <input type="number" id="sets" placeholder="组" min="1" value="3">
+        </div>
+        <button id="add-record-btn">➕ 添加这组训练</button>
+    </div>
+
+    <!-- 日期切换 -->
+    <div class="nav-buttons">
+        <button class="nav-btn active" id="today-btn">📅 今天</button>
+        <button class="nav-btn" id="history-btn">📂 历史</button>
+    </div>
+
+    <!-- 今日记录 -->
+    <div class="records-list" id="today-records">
+        <div class="list-header">今日训练 <span id="today-date"></span></div>
+        <div id="today-list"></div>
+        <div class="empty-message" id="today-empty">暂无记录，开始添加吧！</div>
+    </div>
+
+    <!-- 历史记录 -->
+    <div class="records-list" id="history-records" style="display: none;">
+        <div class="list-header">历史记录（最近7天）</div>
+        <div id="history-list"></div>
+        <div class="empty-message" id="history-empty">暂无历史记录</div>
+    </div>
+
+    <!-- 备份/恢复 -->
+    <div class="backup-section">
+        <div class="backup-title">⚙️ 数据备份与恢复</div>
+        <div class="backup-actions">
+            <button id="export-btn">📤 导出备份</button>
+            <button id="import-btn">📥 导入恢复</button>
+        </div>
+        <input type="file" id="import-file" accept=".json">
+    </div>
+
+    <!-- Toast 提示 -->
+    <div class="toast" id="toast" style="opacity:0;"></div>
+
+    <script>
+        (function() {
+            const STORAGE_KEY = 'fitness_records';
+
+            // Toast 提示
+            function showToast(msg) {
+                const t = document.getElementById('toast');
+                t.textContent = msg;
+                t.style.opacity = '1';
+                clearTimeout(t._timeout);
+                t._timeout = setTimeout(() => { t.style.opacity = '0'; }, 2000);
+            }
+
+            // 获取今天日期字符串 YYYY-MM-DD
+            function getTodayStr() {
+                const d = new Date();
+                return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+            }
+
+            // 加载全部记录
+            function loadAllRecords() {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            }
+
+            // 保存全部记录
+            function saveAllRecords(records) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            }
+
+            // 获取今日记录数组
+            function getTodayRecords() {
+                const all = loadAllRecords();
+                const today = getTodayStr();
+                return all[today] || [];
+            }
+
+            // 保存今日记录数组
+            function saveTodayRecords(todayArr) {
+                const all = loadAllRecords();
+                all[getTodayStr()] = todayArr;
+                saveAllRecords(all);
+            }
+
+            // HTML 转义
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // 渲染今日列表
+            function renderToday() {
+                const records = getTodayRecords();
+                const container = document.getElementById('today-list');
+                const emptyMsg = document.getElementById('today-empty');
+                document.getElementById('today-date').textContent = getTodayStr();
+
+                if (records.length === 0) {
+                    container.innerHTML = '';
+                    emptyMsg.style.display = 'block';
+                } else {
+                    emptyMsg.style.display = 'none';
+                    container.innerHTML = records.map((r, i) => `
+                        <div class="record-item">
+                            <div class="record-info">
+                                <span class="exercise-name">${escapeHtml(r.name)}</span>
+                                <span class="detail">${r.weight} kg × ${r.reps} 次 × ${r.sets} 组</span>
+                            </div>
+                            <button class="delete-btn" data-index="${i}">删除</button>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            // 渲染历史记录（最近7天，不含今天）
+            function renderHistory() {
+                const all = loadAllRecords();
+                const today = getTodayStr();
+                const dates = Object.keys(all).filter(d => d !== today).sort().reverse().slice(0, 7);
+                const container = document.getElementById('history-list');
+                const emptyMsg = document.getElementById('history-empty');
+
+                if (dates.length === 0) {
+                    container.innerHTML = '';
+                    emptyMsg.style.display = 'block';
+                } else {
+                    emptyMsg.style.display = 'none';
+                    let html = '';
+                    dates.forEach(date => {
+                        html += `<div style="padding:10px 16px; background:#f5f5f5; font-weight:600; font-size:14px;">${date}</div>`;
+                        all[date].forEach(r => {
+                            html += `<div class="record-item">
+                                <div class="record-info">
+                                    <span class="exercise-name">${escapeHtml(r.name)}</span>
+                                    <span class="detail">${r.weight} kg × ${r.reps} 次 × ${r.sets} 组</span>
+                                </div>
+                            </div>`;
+                        });
+                    });
+                    container.innerHTML = html;
+                }
+            }
+
+            // 添加记录
+            document.getElementById('add-record-btn').addEventListener('click', () => {
+                const nameInput = document.getElementById('exercise-name');
+                const weightInput = document.getElementById('weight');
+                const repsInput = document.getElementById('reps');
+                const setsInput = document.getElementById('sets');
+
+                const name = nameInput.value.trim();
+                const weight = parseFloat(weightInput.value);
+                const reps = parseInt(repsInput.value, 10);
+                const sets = parseInt(setsInput.value, 10);
+
+                if (!name) { showToast('请输入动作名称'); return; }
+                if (isNaN(weight) || weight < 0) { showToast('请输入有效的重量'); return; }
+                if (isNaN(reps) || reps < 1) { showToast('次数至少为1'); return; }
+                if (isNaN(sets) || sets < 1) { showToast('组数至少为1'); return; }
+
+                const todayRecords = getTodayRecords();
+                todayRecords.push({ name, weight, reps, sets });
+                saveTodayRecords(todayRecords);
+
+                weightInput.value = '';
+                repsInput.value = '10';
+                setsInput.value = '3';
+                nameInput.focus();
+
+                renderToday();
+                if (!document.getElementById('today-btn').classList.contains('active')) {
+                    renderHistory();
+                }
+                showToast('已添加 ✅');
+            });
+
+            // 删除今日记录（事件委托）
+            document.getElementById('today-list').addEventListener('click', (e) => {
+                if (e.target.classList.contains('delete-btn')) {
+                    const index = e.target.dataset.index;
+                    const todayRecords = getTodayRecords();
+                    todayRecords.splice(index, 1);
+                    saveTodayRecords(todayRecords);
+                    renderToday();
+                    showToast('已删除');
+                }
+            });
+
+            // 切换今天/历史
+            const todayBtn = document.getElementById('today-btn');
+            const historyBtn = document.getElementById('history-btn');
+            const todayContainer = document.getElementById('today-records');
+            const historyContainer = document.getElementById('history-records');
+
+            todayBtn.addEventListener('click', () => {
+                todayBtn.classList.add('active');
+                historyBtn.classList.remove('active');
+                todayContainer.style.display = 'block';
+                historyContainer.style.display = 'none';
+            });
+
+            historyBtn.addEventListener('click', () => {
+                historyBtn.classList.add('active');
+                todayBtn.classList.remove('active');
+                historyContainer.style.display = 'block';
+                todayContainer.style.display = 'none';
+                renderHistory();
+            });
+
+            // 导出备份
+            document.getElementById('export-btn').addEventListener('click', () => {
+                const all = loadAllRecords();
+                const jsonStr = JSON.stringify(all, null, 2);
+                const blob = new Blob([jsonStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `fitness-backup-${getTodayStr()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('备份文件已下载 ✅');
+            });
+
+            // 导入恢复
+            const importFileInput = document.getElementById('import-file');
+            document.getElementById('import-btn').addEventListener('click', () => {
+                importFileInput.click();
+            });
+
+            importFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        if (typeof data !== 'object' || Array.isArray(data)) {
+                            throw new Error('格式不正确');
+                        }
+                        // 简单验证结构：每个键对应的值应是数组
+                        for (const key in data) {
+                            if (!Array.isArray(data[key])) {
+                                throw new Error('数据格式无效');
+                            }
+                        }
+                        saveAllRecords(data);
+                        renderToday();
+                        renderHistory();
+                        showToast('数据恢复成功 ✅');
+                    } catch (err) {
+                        showToast('文件格式错误，恢复失败 ❌');
+                    }
+                };
+                reader.readAsText(file);
+                // 允许重复选择同一个文件
+                importFileInput.value = '';
+            });
+
+            // 首次渲染
+            renderToday();
+
+            // 注册 Service Worker
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('sw.js')
+                        .then(reg => console.log('SW registered'))
+                        .catch(err => console.log('SW registration failed', err));
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
